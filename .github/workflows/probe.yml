@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Run claude-code-action (fake key: we only want the prompt)
+      - name: "Run claude-code-action; fake key, we only want the prompt"
         id: claude
         continue-on-error: true
         uses: anthropics/claude-code-action@v1
