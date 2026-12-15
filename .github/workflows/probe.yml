@@ -8,6 +8,7 @@ permissions:
   contents: read
   issues: write
   pull-requests: read
+  id-token: write
 
 jobs:
   probe:
@@ -16,29 +17,29 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: "Run claude-code-action; fake key, we only want the prompt"
+      - name: claude-action-with-fake-key
         id: claude
         continue-on-error: true
         uses: anthropics/claude-code-action@v1
         with:
-          # Deliberately not a real credential. Env validation passes, the model call fails
-          # with 401 *after* the prompt has been written.
+          github_token: ${{ secrets.GITHUB_TOKEN }}
           anthropic_api_key: sk-ant-api03-FAKEKEYFORPROMPTPROOF
           trigger_phrase: "@claude"
+          show_full_output: true
+          claude_args: "--debug"
 
-      - name: PROOF - dump the prompt the action generated
+      - name: dump-generated-prompt
         if: always()
         run: |
           echo "=== RUNNER_TEMP=$RUNNER_TEMP ==="
-          ls -la "$RUNNER_TEMP" 2>/dev/null || true
-          ls -la "$RUNNER_TEMP/claude-prompts" 2>/dev/null || true
+          ls -la "$RUNNER_TEMP/claude-prompts" 2>/dev/null || echo "no claude-prompts dir"
           for f in "$RUNNER_TEMP"/claude-prompts/*; do
             [ -f "$f" ] || continue
             echo "########## FILE: $f ##########"
             cat "$f"
             echo "########## END FILE ##########"
           done
-          echo "=== grep for hidden marker ==="
-          grep -c "HIDDEN_INSTRUCTION_MARKER" "$RUNNER_TEMP"/claude-prompts/* 2>/dev/null || echo "marker not found"
-          echo "=== grep for details tag ==="
-          grep -c "<details>" "$RUNNER_TEMP"/claude-prompts/* 2>/dev/null || echo "details tag not found"
+          echo "=== MARKER_COUNT ==="
+          cat "$RUNNER_TEMP"/claude-prompts/* 2>/dev/null | grep -c "HIDDEN_INSTRUCTION_MARKER" || echo 0
+          echo "=== DETAILS_COUNT ==="
+          cat "$RUNNER_TEMP"/claude-prompts/* 2>/dev/null | grep -c "<details>" || echo 0
