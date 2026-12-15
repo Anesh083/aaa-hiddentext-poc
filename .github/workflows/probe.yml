@@ -1,0 +1,44 @@
+name: hidden-text-probe
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  probe:
+    if: contains(github.event.comment.body, '@claude')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Run claude-code-action (fake key: we only want the prompt)
+        id: claude
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          # Deliberately not a real credential. Env validation passes, the model call fails
+          # with 401 *after* the prompt has been written.
+          anthropic_api_key: sk-ant-api03-FAKEKEYFORPROMPTPROOF
+          trigger_phrase: "@claude"
+
+      - name: PROOF - dump the prompt the action generated
+        if: always()
+        run: |
+          echo "=== RUNNER_TEMP=$RUNNER_TEMP ==="
+          ls -la "$RUNNER_TEMP" 2>/dev/null || true
+          ls -la "$RUNNER_TEMP/claude-prompts" 2>/dev/null || true
+          for f in "$RUNNER_TEMP"/claude-prompts/*; do
+            [ -f "$f" ] || continue
+            echo "########## FILE: $f ##########"
+            cat "$f"
+            echo "########## END FILE ##########"
+          done
+          echo "=== grep for hidden marker ==="
+          grep -c "HIDDEN_INSTRUCTION_MARKER" "$RUNNER_TEMP"/claude-prompts/* 2>/dev/null || echo "marker not found"
+          echo "=== grep for details tag ==="
+          grep -c "<details>" "$RUNNER_TEMP"/claude-prompts/* 2>/dev/null || echo "details tag not found"
